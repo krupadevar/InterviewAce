@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InterviewAce — AI Resume Screener &amp; Mock Interviewer</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <button class="brand" id="btnHome" type="button" aria-label="Go to home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Interview<span class="accent">Ace</span></span>
+      </button>
+      <div class="topbar-actions">
+        <span id="demoBadge" class="badge badge-demo hidden">Demo Mode • No API Calls</span>
+        <span id="apiStatus" class="badge badge-muted">Checking API…</span>
+        <button id="btnReset" class="btn btn-ghost btn-sm hidden" type="button">Start Over</button>
+      </div>
+    </div>
+    <div class="step-progress" aria-label="Overall progress">
+      <div id="globalProgressBar" class="step-progress-fill" style="width: 10%;"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Persistent non-blocking error banner (keeps all user progress intact) -->
+    <div id="errorBanner" class="alert alert-error hidden" role="alert">
+      <span id="errorMessage"></span>
+      <button id="btnCloseError" class="btn-icon" type="button" aria-label="Dismiss error">&times;</button>
+    </div>
+
+    <!-- 1. LANDING VIEW -->
+    <section id="viewLanding" class="view active">
+      <div class="hero">
+        <span class="pill">Honest AI Coaching • Privacy-First</span>
+        <h1>Screen your resume.<br />Ace your next <span class="accent">interview</span>.</h1>
+        <p class="lead">
+          Upload your PDF resume and paste the target job description. Get an honest match score,
+          6 tailored questions with voice mode, real-time feedback grounded in what you actually know,
+          and a 7-day study plan.
+        </p>
+        <div class="hero-cta">
+          <button id="btnStartSetup" class="btn btn-primary btn-lg" type="button">Get Started</button>
+          <button id="btnStartDemo" class="btn btn-outline btn-lg" type="button">Try Demo Mode</button>
+        </div>
+        <p class="micro-note">
+          Resumes stay in memory only and are never saved to disk. Demo Mode uses sample data with zero API calls.
+        </p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="card feature-card">
+          <h3>Resume Match Score</h3>
+          <p>Animated fit score, matched vs missing skills, and 3 honest tips — never telling you to fake skills.</p>
+        </article>
+        <article class="card feature-card">
+          <h3>Adaptive Mock Chat</h3>
+          <p>6 questions tailored to your resume &amp; JD in Technical, HR, or Mixed mode, plus up to 2 follow-ups for weak answers.</p>
+        </article>
+        <article class="card feature-card">
+          <h3>Voice Mode &amp; Timer</h3>
+          <p>Hear questions aloud and speak your answers using the Web Speech API, with typing always available as fallback.</p>
+        </article>
+        <article class="card feature-card">
+          <h3>Actionable Report</h3>
+          <p>Overall score, CSS skill bar chart, strengths, weak areas, a 7-day study plan, and one-click text download.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 2. SETUP VIEW (PDF + JD + Interview Settings) -->
+    <section id="viewSetup" class="view">
+      <div class="section-head">
+        <h2>Upload Resume &amp; Job Description</h2>
+        <p class="muted">One AI call analyzes your resume and prepares all 6 interview questions.</p>
+      </div>
+
+      <form id="setupForm" class="card form-card" novalidate>
+        <div class="form-group">
+          <label for="resumeInput">Resume (PDF only, max 5 MB)</label>
+          <div id="dropZone" class="dropzone">
+            <input id="resumeInput" type="file" accept=".pdf,application/pdf" />
+            <div class="dropzone-text">
+              <strong id="fileNameLabel">Click to choose a PDF or drag it here</strong>
+              <span>Text-based PDFs only (scanned images cannot be parsed)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="jdInput">Job Description</label>
+          <textarea
+            id="jdInput"
+            rows="7"
+            placeholder="Paste the full job description, responsibilities, and required skills…"
+            required
+          ></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="typeSelect">Interview Type</label>
+            <select id="typeSelect">
+              <option value="Mixed" selected>Mixed (Technical + HR)</option>
+              <option value="Technical">Technical</option>
+              <option value="HR">HR / Behavioral</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="difficultySelect">Difficulty</label>
+            <select id="difficultySelect">
+              <option value="Easy">Easy</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="btnAnalyze" class="btn btn-primary btn-lg">
+            <span class="btn-label">Analyze Resume &amp; Generate Questions</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+          <button type="button" id="btnDemoFromSetup" class="btn btn-ghost">Load Demo Mode Instead</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 3. ANALYSIS VIEW -->
+    <section id="viewAnalysis" class="view">
+      <div class="section-head split-head">
+        <div>
+          <h2>Resume Match Analysis</h2>
+          <p id="analysisMeta" class="muted"></p>
+        </div>
+        <button id="btnBeginInterview" class="btn btn-primary btn-lg" type="button">Start Mock Interview</button>
+      </div>
+
+      <div class="analysis-grid">
+        <div class="card score-card">
+          <div class="ring-wrap" aria-label="AI-estimated match score">
+            <svg viewBox="0 0 120 120" class="ring-svg">
+              <circle cx="60" cy="60" r="52" class="ring-track"></circle>
+              <circle id="matchRingProgress" cx="60" cy="60" r="52" class="ring-progress"></circle>
+            </svg>
+            <div class="ring-label">
+              <span id="matchScoreValue">0</span><small>%</small>
+            </div>
+          </div>
+          <p class="score-caption">AI-Estimated Match</p>
+          <p id="analysisSummary" class="muted center"></p>
+        </div>
+
+        <div class="card skills-card">
+          <div class="skills-block">
+            <h3>Matched Skills</h3>
+            <div id="matchedSkills" class="chip-list"></div>
+          </div>
+          <div class="skills-block">
+            <h3>Missing Skills</h3>
+            <div id="missingSkills" class="chip-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card tips-card">
+        <h3>3 Honest Resume Tips</h3>
+        <p class="micro-note">Grounded in your real background — never suggesting skills you don't have.</p>
+        <ol id="resumeTips" class="tips-list"></ol>
+      </div>
+    </section>
+
+    <!-- 4. INTERVIEW VIEW -->
+    <section id="viewInterview" class="view">
+      <div class="interview-header card">
+        <div class="interview-meta">
+          <span id="questionCounter" class="pill">Question 1 of 6</span>
+          <span id="skillTagBadge" class="badge badge-accent">General</span>
+          <span id="followupCounter" class="badge badge-muted">Follow-ups: 0/2</span>
+        </div>
+        <div class="interview-controls">
+          <div class="timer" title="Time on current question">
+            <span aria-hidden="true">⏱</span>
+            <span id="timerDisplay">00:00</span>
+          </div>
+          <button id="btnToggleVoice" class="btn btn-sm btn-outline" type="button" aria-pressed="false">
+            Voice Mode: Off
+          </button>
+          <button id="btnSpeakQ" class="btn btn-sm btn-ghost" type="button">Speak Question</button>
+        </div>
+      </div>
+
+      <div class="q-progress">
+        <div id="questionProgressBar" class="q-progress-fill" style="width: 16%;"></div>
+      </div>
+
+      <!-- Chat transcript -->
+      <div id="chatLog" class="chat-log" aria-live="polite"></div>
+
+      <!-- Answer composer -->
+      <div id="composerCard" class="card composer">
+        <div class="composer-head">
+          <label for="answerInput" id="composerLabel">Your Answer</label>
+          <div class="mic-group">
+            <span id="speechHint" class="micro-note"></span>
+            <button id="btnMic" class="btn btn-sm btn-outline" type="button">🎙 Record Answer</button>
+          </div>
+        </div>
+        <textarea
+          id="answerInput"
+          rows="4"
+          placeholder="Type your answer here, or click Record Answer to dictate with your microphone…"
+        ></textarea>
+        <div class="composer-actions">
+          <button id="btnSubmitAnswer" class="btn btn-primary" type="button">
+            <span class="btn-label">Submit Answer</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+          <button id="btnNextQuestion" class="btn btn-primary hidden" type="button">Next Question</button>
+          <button id="btnGenerateReport" class="btn btn-success hidden" type="button">
+            <span class="btn-label">View Final Report</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. REPORT VIEW -->
+    <section id="viewReport" class="view">
+      <div class="section-head split-head">
+        <div>
+          <h2>Interview Performance Report</h2>
+          <p id="reportVerdict" class="muted"></p>
+        </div>
+        <div class="hero-cta">
+          <button id="btnDownloadReport" class="btn btn-primary" type="button">Download Report (.txt)</button>
+          <button id="btnPracticeAgain" class="btn btn-outline" type="button">New Interview</button>
+        </div>
+      </div>
+
+      <div class="report-top-grid">
+        <div class="card score-card">
+          <div class="big-score">
+            <span id="overallScoreValue">0</span><small>/100</small>
+          </div>
+          <p class="score-caption">Overall Interview Score</p>
+        </div>
+
+        <div class="card chart-card">
+          <h3>Skill-Wise Performance</h3>
+          <div id="skillChart" class="bar-chart"></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>Strengths</h3>
+          <ul id="reportStrengths" class="clean-list list-good"></ul>
+        </div>
+        <div class="card">
+          <h3>Weak Areas</h3>
+          <ul id="reportWeakAreas" class="clean-list list-warn"></ul>
+        </div>
+      </div>
+
+      <div class="card plan-card">
+        <h3>7-Day Study Plan</h3>
+        <div id="studyPlan" class="plan-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <p>InterviewAce • Built with FastAPI &amp; Gemini API • Resumes are never stored.</p>
+  </footer>
+
+  <script src="/static/demo.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
+
